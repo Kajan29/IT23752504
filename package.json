@@ -1,0 +1,23 @@
+{
+  "name": "it23752504",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test",
+    "test:watch": "playwright test --ui",
+    "test:debug": "playwright test --debug"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "xlsx": "^0.18.5"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "xlsx-style": "^0.8.13"
+  }
+}
