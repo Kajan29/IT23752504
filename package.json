@@ -9,7 +9,7 @@
     "test:debug": "playwright test --debug"
   },
   "keywords": [],
-  "author": "",
+  "author": "IT23752504",
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {

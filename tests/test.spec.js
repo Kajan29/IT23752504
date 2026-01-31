@@ -2,9 +2,16 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
 
+// Store test results for markdown update
+const testResults = [];
+
 async function runTest(page, testInfo, input, expectedOutput) {
   let actualOutput = '';
   const testName = testInfo.title;
+  // Extract test ID like "Pos_Fun_0001" or "Neg_Fun_0001"
+  const testIdMatch = testName.match(/(Pos_Fun_\d+|Neg_Fun_\d+)/);
+  const testId = testIdMatch ? testIdMatch[1] : testName;
+  const testType = testName.includes('Neg_') ? 'negative' : 'positive';
 
   console.log(`\n${'='.repeat(80)}`);
   console.log(`🧪 RUNNING: ${testName}`);
@@ -14,40 +21,69 @@ async function runTest(page, testInfo, input, expectedOutput) {
   try {
     console.log(`🌐 Navigating to website...`);
     await page.goto('https://tamil.changathi.com', {
-      waitUntil: 'domcontentloaded'
+      waitUntil: 'domcontentloaded',
+      timeout: 30000
     });
 
-    const inputBox = page.locator('textarea, input[type="text"]').first();
-    const outputBox = page.locator('textarea#output, div#output, .output-class').first();
-    
-    console.log(`⌨️  Typing input...`);
-    await inputBox.click();
-    await inputBox.fill('');
-    await inputBox.fill(input);
-    
-    console.log(`⏳ Waiting for response...`);
-    await page.waitForTimeout(500);
+    // Wait for page to load
+    await page.waitForTimeout(1000);
 
-    actualOutput = await outputBox.textContent().catch(() => '');
+    // Find input textarea
+    const inputBox = page.locator('textarea').first();
+    await inputBox.waitFor({ state: 'visible', timeout: 10000 });
     
-    if (!actualOutput || actualOutput.trim() === '') {
-      actualOutput = await inputBox.inputValue();
-    }
+    console.log(`⌨️  Typing input character by character...`);
+    await inputBox.click();
+    
+    // Type character by character to trigger real-time Tamil conversion
+    await inputBox.pressSequentially(input, { delay: 50 });
+    
+    // Press space at end to finalize conversion
+    await inputBox.press('Space');
+    
+    console.log(`⏳ Waiting for conversion...`);
+    await page.waitForTimeout(1000);
+
+    // Get the converted Tamil output from the textarea
+    actualOutput = await inputBox.inputValue().catch(() => '');
+    actualOutput = actualOutput?.trim() || '';
     
     console.log(`📤 Expected Output: ${expectedOutput.substring(0, 100)}${expectedOutput.length > 100 ? '...' : ''}`);
-    console.log(`📤 Actual Output: ${actualOutput.trim().substring(0, 100)}${actualOutput.trim().length > 100 ? '...' : ''}`);
+    console.log(`📤 Actual Output (Website): ${actualOutput.substring(0, 100)}${actualOutput.length > 100 ? '...' : ''}`);
     
     // Take screenshot
-    const screenshotDir = path.join('test-results', `positive-${testName.replace(/[^a-zA-Z0-9]/g, '-')}`);
+    const screenshotDir = path.join('test-results', `${testId}`);
     if (!fs.existsSync(screenshotDir)) {
       fs.mkdirSync(screenshotDir, { recursive: true });
     }
     await page.screenshot({ path: path.join(screenshotDir, 'screenshot.png'), fullPage: true });
     
-    console.log(`✅ TEST PASSED!`);
+    // Attach test data for reporter to capture
+    await testInfo.attach('test-data', {
+      body: JSON.stringify({
+        input: input,
+        actual: actualOutput,
+        expected: expectedOutput,
+        testType: testType
+      }),
+      contentType: 'application/json'
+    });
+    
+    console.log(`✅ TEST COMPLETED!`);
     console.log(`${'='.repeat(80)}\n`);
 
   } catch (err) {
+    // Attach test data even on failure for reporter to capture
+    await testInfo.attach('test-data', {
+      body: JSON.stringify({
+        input: input,
+        actual: actualOutput || 'Error: ' + err.message,
+        expected: expectedOutput,
+        testType: testInfo.title.includes('Neg_') ? 'negative' : 'positive'
+      }),
+      contentType: 'application/json'
+    });
+    
     console.log(`❌ TEST FAILED: ${err.message}`);
     throw err;
   }
